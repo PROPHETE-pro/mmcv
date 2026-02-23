@@ -2,8 +2,21 @@ import glob
 import os
 import platform
 import re
-from pkg_resources import DistributionNotFound, get_distribution, parse_version
 from setuptools import find_packages, setup
+
+try:
+    # Prefer the canonical implementation.
+    from packaging.version import parse as parse_version
+except Exception:  # pragma: no cover
+    # Fallback for environments where packaging is only available via setuptools.
+    from setuptools._vendor.packaging.version import parse as parse_version  # type: ignore
+
+try:
+    # Python 3.8+
+    from importlib.metadata import PackageNotFoundError, version as _dist_version
+except ImportError:  # pragma: no cover
+    # Python 3.7 backport
+    from importlib_metadata import PackageNotFoundError, version as _dist_version  # type: ignore
 
 EXT_TYPE = ''
 try:
@@ -31,12 +44,11 @@ except ModuleNotFoundError:
 def choose_requirement(primary, secondary):
     """If some version of primary requirement installed, return primary, else
     return secondary."""
+    name = re.split(r'[!<>=]', primary)[0]
     try:
-        name = re.split(r'[!<>=]', primary)[0]
-        get_distribution(name)
-    except DistributionNotFound:
+        _dist_version(name)
+    except PackageNotFoundError:
         return secondary
-
     return str(primary)
 
 
